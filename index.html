@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NextDay — Predict Your Tomorrow</title>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;600;700&family=DM+Sans:wght@300;400;500&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --rose: #f43f7e;
+    --pink: #ec4899;
+    --blush: #fbbfd4;
+    --soft: #fff0f6;
+    --deep: #9d174d;
+    --white: #ffffff;
+    --glass: rgba(255,255,255,0.18);
+    --glass-border: rgba(255,255,255,0.35);
+  }
+
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: #1a0010;
+    min-height: 100vh;
+    overflow-x: hidden;
+    cursor: default;
+  }
+
+  /* ══════════════════════════════════════
+     ANIMATED BACKGROUND
+  ══════════════════════════════════════ */
+  #bg-canvas {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+  }
+
+  /* ══════════════════════════════════════
+     SCREENS
+  ══════════════════════════════════════ */
+  .screen {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+  }
+
+  /* ══════════════════════════════════════
+     HERO SCREEN
+  ══════════════════════════════════════ */
+  #hero {
+    flex-direction: column;
+    text-align: center;
+    padding: 2rem;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 50px;
+    padding: 6px 18px;
+    font-size: 0.75rem;
+    color: rgba(255,255,255,0.8);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+    backdrop-filter: blur(10px);
+    animation: fadeUp 0.8s ease 0.2s both;
+  }
+  .badge-dot {
+    width: 6px; height: 6px;
+    background: #f9a8d4;
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  .hero-title {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: clamp(3.5rem, 9vw, 7.5rem);
+    font-weight: 700;
+    color: #ffffff;
+    line-height: 1.0;
+    letter-spacing: -0.02em;
+    animation: fadeUp 0.8s ease 0.4s both;
+    margin-bottom: 0.3rem;
+  }
+  .hero-title span {
+    background: linear-gradient(135deg, #fbbfd4, #f43f7e, #fbbfd4);
+    background-size: 200% 200%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: shimmer 3s ease infinite;
+  }
+
+  .hero-sub {
+    font-size: clamp(1rem, 2vw, 1.25rem);
+    color: rgba(255,255,255,0.55);
+    font-weight: 300;
+    letter-spacing: 0.06em;
+    margin-bottom: 3rem;
+    animation: fadeUp 0.8s ease 0.6s both;
+  }
+
+  .portal-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(135deg, #f43f7e, #ec4899, #be185d);
+    color: white;
+    border: none;
+    border-radius: 60px;
+    padding: 18px 44px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    overflow: hidden;
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+    animation: fadeUp 0.8s ease 0.8s both;
+    box-shadow: 0 0 40px rgba(244,63,126,0.4), 0 4px 20px rgba(244,63,126,0.3);
+  }
+  .portal-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.2), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .portal-btn:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 0 60px rgba(244,63,126,0.6), 0 8px 30px rgba(244,63,126,0.4); }
+  .portal-btn:hover::before { opacity: 1; }
+  .portal-btn svg { transition: transform 0.3s ease; }
+  .portal-btn:hover svg { transform: translateX(4px); }
+
+  .hero-scroll-hint {
+    position: absolute;
+    bottom: 2.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.3);
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    animation: fadeUp 1s ease 1.2s both;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .scroll-line {
+    width: 1px;
+    height: 40px;
+    background: linear-gradient(to bottom, rgba(255,255,255,0.4), transparent);
+    animation: scrollLine 2s ease infinite;
+  }
+
+  /* ══════════════════════════════════════
+     MODAL OVERLAY
+  ══════════════════════════════════════ */
+  #modal-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.5s ease;
+    background: rgba(10,0,20,0.5);
+    backdrop-filter: blur(12px);
+  }
+  #modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .glass-modal {
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 28px;
+    padding: 3rem 2.5rem;
+    width: 100%;
+    max-width: 480px;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.3);
+    transform: scale(0.92) translateY(20px);
+    transition: transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+    position: relative;
+  }
+  #modal-overlay.open .glass-modal { transform: scale(1) translateY(0); }
+
+  .modal-close {
+    position: absolute;
+    top: 1.2rem; right: 1.2rem;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: rgba(255,255,255,0.7);
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.1rem;
+    transition: all 0.2s;
+  }
+  .modal-close:hover { background: rgba(244,63,126,0.3); color: white; }
+
+  .modal-icon {
+    width: 54px; height: 54px;
+    background: linear-gradient(135deg, #f43f7e, #be185d);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.5rem;
+    margin-bottom: 1.5rem;
+    box-shadow: 0 8px 24px rgba(244,63,126,0.4);
+  }
+
+  .modal-heading {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 2rem;
+    font-weight: 700;
+    color: white;
+    margin-bottom: 0.4rem;
+  }
+  .modal-desc {
+    font-size: 0.85rem;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 2rem;
+    line-height: 1.6;
+  }
+
+  .form-group { margin-bottom: 1.2rem; }
+  .form-label {
+    display: block;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.5);
+    margin-bottom: 0.5rem;
+  }
+  .form-input {
+    width: 100%;
+    background: rgba(255,255,255,0.08);
+    border: 1px solid rgba(255,255,255,0.15);
+    border-radius: 12px;
+    padding: 13px 16px;
+    color: white;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+  }
+  .form-input::placeholder { color: rgba(255,255,255,0.25); }
+  .form-input:focus {
+    border-color: rgba(244,63,126,0.6);
+    background: rgba(255,255,255,0.12);
+    box-shadow: 0 0 0 3px rgba(244,63,126,0.15);
+  }
+
+  .day-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 6px;
+  }
+  .day-chip {
+    background: rgba(255,255,255,0.07);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 8px 4px;
+    color: rgba(255,255,255,0.5);
+    font-size: 0.65rem;
+    letter-spacing: 0.04em;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .day-chip:hover { background: rgba(244,63,126,0.2); color: white; border-color: rgba(244,63,126,0.3); }
+  .day-chip.selected { background: linear-gradient(135deg, rgba(244,63,126,0.6), rgba(190,24,93,0.6)); color: white; border-color: rgba(244,63,126,0.5); box-shadow: 0 0 12px rgba(244,63,126,0.3); }
+
+  .analyse-btn {
+    width: 100%;
+    background: linear-gradient(135deg, #f43f7e, #be185d);
+    color: white;
+    border: none;
+    border-radius: 14px;
+    padding: 16px;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    margin-top: 1.8rem;
+    transition: transform 0.3s, box-shadow 0.3s, opacity 0.3s;
+    box-shadow: 0 8px 24px rgba(244,63,126,0.35);
+    letter-spacing: 0.04em;
+  }
+  .analyse-btn:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(244,63,126,0.5); }
+  .analyse-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* ══════════════════════════════════════
+     ANALYSIS SCREEN (TERMINAL)
+  ══════════════════════════════════════ */
+  #analysis-screen {
+    z-index: 200;
+    padding: 1.5rem;
+  }
+
+  .terminal-wrap {
+    width: 100%;
+    max-width: 560px;
+  }
+
+  .terminal-header-bar {
+    background: #1e1e2e;
+    border-radius: 16px 16px 0 0;
+    padding: 14px 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+  }
+  .term-dots { display: flex; gap: 7px; }
+  .term-dot {
+    width: 12px; height: 12px; border-radius: 50%;
+  }
+  .term-dot.red { background: #ff5f57; }
+  .term-dot.yellow { background: #febc2e; }
+  .term-dot.green { background: #28c840; }
+
+  .term-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.72rem;
+    color: rgba(255,255,255,0.35);
+    letter-spacing: 0.05em;
+  }
+  .term-tag {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    color: rgba(244,63,126,0.7);
+    background: rgba(244,63,126,0.1);
+    border: 1px solid rgba(244,63,126,0.2);
+    border-radius: 6px;
+    padding: 2px 8px;
+  }
+
+  .terminal-body {
+    background: #13131f;
+    border-radius: 0 0 16px 16px;
+    padding: 2rem 1.8rem 2.5rem;
+    min-height: 360px;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.05);
+  }
+
+  .term-headline {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.9rem;
+    color: #f9a8d4;
+    margin-bottom: 2rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .term-blink { animation: blink 1s step-end infinite; }
+
+  .term-steps { display: flex; flex-direction: column; gap: 0; }
+
+  .t-step {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    padding: 14px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    opacity: 0;
+    transform: translateX(-10px);
+    transition: opacity 0.4s ease, transform 0.4s ease;
+  }
+  .t-step.show { opacity: 1; transform: translateX(0); }
+
+  .t-dot {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    margin-top: 3px;
+    flex-shrink: 0;
+    position: relative;
+  }
+  .t-dot.idle { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.2); }
+  .t-dot.running { background: transparent; border: 2px solid #f9a8d4; animation: spin-dot 1s linear infinite; }
+  .t-dot.done { background: #4ade80; box-shadow: 0 0 10px rgba(74,222,128,0.5); }
+  .t-dot.fail { background: #f87171; box-shadow: 0 0 10px rgba(248,113,113,0.5); }
+
+  .t-content { flex: 1; }
+  .t-label {
+    font-family: 'Space Mono', monospace;
+    font-size: 0.78rem;
+    color: rgba(255,255,255,0.75);
+    margin-bottom: 3px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .t-label .arrow { color: #f43f7e; }
+  .t-status-text {
+    font-size: 0.7rem;
+    color: rgba(255,255,255,0.3);
+    font-family: 'Space Mono', monospace;
+  }
+  .t-badge {
+    margin-left: auto;
+    font-family: 'Space Mono', monospace;
+    font-size: 0.65rem;
+    padding: 3px 10px;
+    border-radius: 6px;
+    display: flex; align-items: center; gap: 5px;
+    flex-shrink: 0;
+  }
+  .t-badge.done-b { background: rgba(74,222,128,0.12); color: #4ade80; border: 1px solid rgba(74,222,128,0.2); }
+  .t-badge.fail-b { background: rgba(248,113,113,0.12); color: #f87171; border: 1px solid rgba(248,113,113,0.2); }
+  .t-badge.running-b { background: rgba(249,168,212,0.12); color: #f9a8d4; border: 1px solid rgba(249,168,212,0.2); animation: blink 1s ease infinite; }
+
+  .badge-dot-s { width: 6px; height: 6px; border-radius: 50%; }
+  .done-b .badge-dot-s { background: #4ade80; }
+  .fail-b .badge-dot-s { background: #f87171; }
+  .running-b .badge-dot-s { background: #f9a8d4; }
+
+  /* ══════════════════════════════════════
+     RESULT SCREEN
+  ══════════════════════════════════════ */
+  #result-screen {
+    z-index: 300;
+    padding: 1.5rem;
+    flex-direction: column;
+    text-align: center;
+  }
+
+  .result-card {
+    background: rgba(255,255,255,0.08);
+    backdrop-filter: blur(40px) saturate(200%);
+    border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 28px;
+    padding: 3.5rem 3rem;
+    max-width: 480px;
+    width: 100%;
+    box-shadow: 0 30px 80px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.25);
+    animation: scaleIn 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+
+  .result-emoji {
+    font-size: 3.5rem;
+    margin-bottom: 1rem;
+    display: block;
+    animation: bounce 0.6s ease 0.3s both;
+  }
+
+  .result-name {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 1.1rem;
+    color: rgba(255,255,255,0.5);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 0.5rem;
+  }
+
+  .result-day {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 5rem;
+    font-weight: 700;
+    color: white;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+    background: linear-gradient(135deg, #fbbfd4, #f43f7e, #fbbfd4);
+    background-size: 200% 200%;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    animation: shimmer 2s ease infinite;
+  }
+
+  .result-label {
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+  }
+
+  .result-again {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(244,63,126,0.15);
+    border: 1px solid rgba(244,63,126,0.3);
+    color: #f9a8d4;
+    border-radius: 50px;
+    padding: 10px 24px;
+    font-size: 0.82rem;
+    cursor: pointer;
+    transition: all 0.3s;
+    font-family: 'DM Sans', sans-serif;
+  }
+  .result-again:hover { background: rgba(244,63,126,0.3); color: white; transform: translateY(-2px); }
+
+  /* ══════════════════════════════════════
+     FLOATING ORBS (CANVAS FALLBACK)
+  ══════════════════════════════════════ */
+  .orbs {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    overflow: hidden;
+  }
+  .orb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(60px);
+    opacity: 0.5;
+    animation: float-orb linear infinite;
+  }
+
+  /* ══════════════════════════════════════
+     KEYFRAMES
+  ══════════════════════════════════════ */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    0%, 100% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  @keyframes scrollLine {
+    0% { transform: scaleY(0); transform-origin: top; }
+    50% { transform: scaleY(1); transform-origin: top; }
+    51% { transform: scaleY(1); transform-origin: bottom; }
+    100% { transform: scaleY(0); transform-origin: bottom; }
+  }
+  @keyframes spin-dot {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  @keyframes scaleIn {
+    from { opacity: 0; transform: scale(0.85); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes bounce {
+    0% { transform: scale(0); opacity: 0; }
+    60% { transform: scale(1.2); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes float-orb {
+    0% { transform: translate(0, 0) scale(1); }
+    33% { transform: translate(60px, -80px) scale(1.15); }
+    66% { transform: translate(-40px, 40px) scale(0.9); }
+    100% { transform: translate(0, 0) scale(1); }
+  }
+
+  /* ══════════════════════════════════════
+     THEME TOGGLE BUTTON
+  ══════════════════════════════════════ */
+  .theme-toggle {
+    position: fixed;
+    top: 1.2rem;
+    right: 1.4rem;
+    z-index: 9999;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,0.2);
+    background: rgba(255,255,255,0.1);
+    backdrop-filter: blur(16px);
+    cursor: pointer;
+    font-size: 1.2rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.3s ease;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  }
+  .theme-toggle:hover {
+    background: rgba(255,255,255,0.2);
+    transform: scale(1.1) rotate(15deg);
+    border-color: rgba(255,255,255,0.4);
+  }
+
+  /* ══════════════════════════════════════
+     LIGHT MODE
+  ══════════════════════════════════════ */
+  body.light {
+    background: #fff0f6;
+  }
+  body.light .theme-toggle {
+    background: rgba(244,63,126,0.12);
+    border-color: rgba(244,63,126,0.3);
+  }
+  body.light .theme-toggle:hover {
+    background: rgba(244,63,126,0.22);
+  }
+
+  /* Hero light */
+  body.light .hero-badge {
+    background: rgba(244,63,126,0.1);
+    border-color: rgba(244,63,126,0.25);
+    color: #9d174d;
+  }
+  body.light .hero-title { color: #1a0010; }
+  body.light .hero-sub { color: rgba(26,0,16,0.55); }
+  body.light .portal-btn { box-shadow: 0 0 40px rgba(244,63,126,0.3), 0 4px 20px rgba(244,63,126,0.2); }
+  body.light .hero-scroll-hint { color: rgba(26,0,16,0.3); }
+  body.light .scroll-line { background: linear-gradient(to bottom, rgba(244,63,126,0.4), transparent); }
+
+  /* Modal light */
+  body.light .glass-modal {
+    background: rgba(255,255,255,0.75);
+    border-color: rgba(244,63,126,0.2);
+    box-shadow: 0 30px 80px rgba(244,63,126,0.15), inset 0 1px 0 rgba(255,255,255,0.9);
+  }
+  body.light .modal-close {
+    background: rgba(244,63,126,0.08);
+    border-color: rgba(244,63,126,0.2);
+    color: #9d174d;
+  }
+  body.light .modal-heading { color: #1a0010; }
+  body.light .modal-desc { color: rgba(26,0,16,0.5); }
+  body.light .form-label { color: rgba(26,0,16,0.5); }
+  body.light .form-input {
+    background: rgba(244,63,126,0.06);
+    border-color: rgba(244,63,126,0.2);
+    color: #1a0010;
+  }
+  body.light .form-input::placeholder { color: rgba(26,0,16,0.3); }
+  body.light .form-input:focus {
+    background: rgba(244,63,126,0.1);
+    border-color: rgba(244,63,126,0.5);
+    box-shadow: 0 0 0 3px rgba(244,63,126,0.12);
+  }
+  body.light .day-chip {
+    background: rgba(244,63,126,0.06);
+    border-color: rgba(244,63,126,0.15);
+    color: rgba(26,0,16,0.5);
+  }
+  body.light .day-chip:hover { background: rgba(244,63,126,0.15); color: #9d174d; border-color: rgba(244,63,126,0.3); }
+  body.light .day-chip.selected { background: linear-gradient(135deg, rgba(244,63,126,0.7), rgba(190,24,93,0.7)); color: white; }
+
+  /* Terminal light */
+  body.light .terminal-header-bar { background: #f8e4ee; border-bottom-color: rgba(244,63,126,0.1); }
+  body.light .term-title { color: rgba(26,0,16,0.4); }
+  body.light .term-tag { color: #be185d; background: rgba(244,63,126,0.08); border-color: rgba(244,63,126,0.2); }
+  body.light .terminal-body { background: #fdf2f8; box-shadow: 0 30px 60px rgba(244,63,126,0.1), 0 0 0 1px rgba(244,63,126,0.08); }
+  body.light .term-headline { color: #be185d; }
+  body.light .t-label { color: rgba(26,0,16,0.75); }
+  body.light .t-status-text { color: rgba(26,0,16,0.35); }
+  body.light .t-step { border-bottom-color: rgba(244,63,126,0.08); }
+  body.light .t-dot.idle { background: rgba(26,0,16,0.1); border-color: rgba(26,0,16,0.15); }
+
+  /* Result light */
+  body.light .result-card {
+    background: rgba(255,255,255,0.75);
+    border-color: rgba(244,63,126,0.2);
+    box-shadow: 0 30px 80px rgba(244,63,126,0.15), inset 0 1px 0 rgba(255,255,255,0.9);
+  }
+  body.light .result-name { color: rgba(26,0,16,0.5); }
+  body.light .result-label { color: rgba(26,0,16,0.4); }
+  body.light .result-again {
+    background: rgba(244,63,126,0.1);
+    border-color: rgba(244,63,126,0.25);
+    color: #be185d;
+  }
+  body.light .result-again:hover { background: rgba(244,63,126,0.2); color: #9d174d; }
+  body.light #modal-overlay { background: rgba(255,200,220,0.3); }
+
+  /* ══════════════════════════════════════
+     THEME TRANSITION
+  ══════════════════════════════════════ */
+  body, .glass-modal, .terminal-body, .terminal-header-bar, .result-card,
+  .form-input, .day-chip, .theme-toggle, .hero-badge, .portal-btn {
+    transition: background 0.4s ease, color 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+  }
+
+  /* ══════════════════════════════════════
+     MOBILE RESPONSIVE
+  ══════════════════════════════════════ */
+  @media (max-width: 480px) {
+    .hero-title { font-size: clamp(2.8rem, 13vw, 4.5rem); }
+    .hero-sub { font-size: 0.88rem; }
+    .portal-btn { padding: 15px 32px; font-size: 0.9rem; }
+
+    .glass-modal { padding: 2rem 1.5rem; border-radius: 20px; }
+    .modal-heading { font-size: 1.6rem; }
+    .day-grid { grid-template-columns: repeat(7, 1fr); gap: 4px; }
+    .day-chip { font-size: 0.6rem; padding: 7px 2px; border-radius: 6px; }
+
+    .terminal-wrap { max-width: 100%; }
+    .terminal-header-bar { padding: 12px 14px; }
+    .term-title { font-size: 0.6rem; }
+    .terminal-body { padding: 1.4rem 1.2rem 2rem; min-height: 300px; }
+    .term-headline { font-size: 0.78rem; }
+    .t-label { font-size: 0.68rem; }
+    .t-status-text { font-size: 0.6rem; }
+    .t-badge { font-size: 0.58rem; padding: 2px 7px; }
+
+    .result-card { padding: 2.5rem 1.8rem; border-radius: 22px; }
+    .result-emoji { font-size: 2.8rem; }
+    .result-name { font-size: 0.9rem; letter-spacing: 0.1em; }
+    .result-day { font-size: 3.8rem; }
+    .result-label { font-size: 0.7rem; margin-bottom: 1.5rem; }
+    .result-again { font-size: 0.78rem; padding: 9px 20px; }
+  }
+
+  @media (max-width: 360px) {
+    .hero-title { font-size: 2.5rem; }
+    .result-day { font-size: 3.2rem; }
+    .day-chip { font-size: 0.55rem; padding: 6px 1px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- THEME TOGGLE -->
+<button class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" title="Toggle theme">
+  <span id="theme-icon">☀️</span>
+</button>
+
+<!-- BACKGROUND CANVAS -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- FLOATING ORBS -->
+<div class="orbs" id="orbs"></div>
+
+<!-- ══════ HERO ══════ -->
+<div class="screen active" id="hero">
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    AI-Powered Prediction Engine
+  </div>
+  <h1 class="hero-title">Analyse Your<br><span>Next Day</span></h1>
+  <p class="hero-sub">Enter your details. Let the universe calculate tomorrow.</p>
+  <button class="portal-btn" onclick="openModal()">
+    Enter Portal
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M5 12h14M12 5l7 7-7 7"/>
+    </svg>
+  </button>
+  <div class="hero-scroll-hint">
+    <div class="scroll-line"></div>
+  </div>
+</div>
+
+<!-- ══════ MODAL ══════ -->
+<div id="modal-overlay" onclick="closeModalOutside(event)">
+  <div class="glass-modal" id="modal-box">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <div class="modal-icon">🔮</div>
+    <h2 class="modal-heading">Your Tomorrow</h2>
+    <p class="modal-desc">Fill in your details below. The algorithm will analyse your cosmic data and reveal your next day's energy.</p>
+
+    <div class="form-group">
+      <label class="form-label">Your Name</label>
+      <input type="text" class="form-input" id="user-name" placeholder="Enter your full name...">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Your Date of Birth</label>
+      <input type="date" class="form-input" id="user-dob">
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Today Is</label>
+      <div class="day-grid" id="day-grid">
+        <div class="day-chip" data-day="Mon" onclick="selectDay(this)">Mon</div>
+        <div class="day-chip" data-day="Tue" onclick="selectDay(this)">Tue</div>
+        <div class="day-chip" data-day="Wed" onclick="selectDay(this)">Wed</div>
+        <div class="day-chip" data-day="Thu" onclick="selectDay(this)">Thu</div>
+        <div class="day-chip" data-day="Fri" onclick="selectDay(this)">Fri</div>
+        <div class="day-chip" data-day="Sat" onclick="selectDay(this)">Sat</div>
+        <div class="day-chip" data-day="Sun" onclick="selectDay(this)">Sun</div>
+      </div>
+    </div>
+
+    <button class="analyse-btn" id="analyse-btn" onclick="startAnalysis()">
+      ✦ Analyse My Next Day
+    </button>
+  </div>
+</div>
+
+<!-- ══════ ANALYSIS SCREEN ══════ -->
+<div class="screen" id="analysis-screen">
+  <div class="terminal-wrap">
+    <div class="terminal-header-bar">
+      <div class="term-dots">
+        <div class="term-dot red"></div>
+        <div class="term-dot yellow"></div>
+        <div class="term-dot green"></div>
+      </div>
+      <div class="term-title">nextday ~ prediction-engine</div>
+      <div class="term-tag" id="term-tag">init...</div>
+    </div>
+    <div class="terminal-body">
+      <div class="term-headline">
+        <span id="term-main-text">Predicting your next day</span>
+        <span class="term-blink">▋</span>
+      </div>
+      <div class="term-steps" id="term-steps"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════ RESULT SCREEN ══════ -->
+<div class="screen" id="result-screen">
+  <div class="result-card" id="result-card">
+    <span class="result-emoji" id="result-emoji">🌙</span>
+    <div class="result-name" id="result-name">Tomorrow belongs to</div>
+    <div class="result-day" id="result-day-name">Tuesday</div>
+    <div class="result-label">Your Next Day</div>
+    <button class="result-again" onclick="resetAll()">
+      ↻ &nbsp;Predict Again
+    </button>
+  </div>
+</div>
+
+<script>
+// ══════════════════════════════════════
+// THEME TOGGLE
+// ══════════════════════════════════════
+let isLight = false;
+function toggleTheme() {
+  isLight = !isLight;
+  document.body.classList.toggle('light', isLight);
+  document.getElementById('theme-icon').textContent = isLight ? '🌙' : '☀️';
+}
+
+// ══════════════════════════════════════
+// CANVAS BACKGROUND
+// ══════════════════════════════════════
+const canvas = document.getElementById('bg-canvas');
+const ctx = canvas.getContext('2d');
+
+function resizeCanvas() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+resizeCanvas();
+window.addEventListener('resize', resizeCanvas);
+
+const circles = [];
+for (let i = 0; i < 18; i++) {
+  circles.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    r: 30 + Math.random() * 90,
+    dx: (Math.random() - 0.5) * 0.4,
+    dy: (Math.random() - 0.5) * 0.4,
+    hue: 320 + Math.random() * 40,
+    opacity: 0.12 + Math.random() * 0.18
+  });
+}
+
+let mouseX = window.innerWidth / 2, mouseY = window.innerHeight / 2;
+document.addEventListener('mousemove', e => { mouseX = e.clientX; mouseY = e.clientY; });
+
+function drawBg() {
+  const W = canvas.width, H = canvas.height;
+  const light = document.body.classList.contains('light');
+
+  if (light) {
+    // Light mode bg
+    const bg = ctx.createRadialGradient(W * 0.3, H * 0.25, 0, W * 0.5, H * 0.5, W * 0.9);
+    bg.addColorStop(0, '#ffd6e7');
+    bg.addColorStop(0.4, '#ffe4f0');
+    bg.addColorStop(0.7, '#fff0f6');
+    bg.addColorStop(1, '#fff8fb');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const mg = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, 280);
+    mg.addColorStop(0, 'rgba(244,63,126,0.12)');
+    mg.addColorStop(1, 'transparent');
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, 0, W, H);
+
+    circles.forEach(c => {
+      c.x += c.dx; c.y += c.dy;
+      if (c.x < -c.r) c.x = W + c.r;
+      if (c.x > W + c.r) c.x = -c.r;
+      if (c.y < -c.r) c.y = H + c.r;
+      if (c.y > H + c.r) c.y = -c.r;
+      const grad = ctx.createRadialGradient(c.x - c.r*0.3, c.y - c.r*0.3, 0, c.x, c.y, c.r);
+      grad.addColorStop(0, `hsla(${c.hue}, 90%, 85%, ${c.opacity * 1.2})`);
+      grad.addColorStop(0.6, `hsla(${c.hue}, 80%, 75%, ${c.opacity * 0.7})`);
+      grad.addColorStop(1, `hsla(${c.hue}, 70%, 70%, 0)`);
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI*2);
+      ctx.fillStyle = grad; ctx.fill();
+    });
+  } else {
+    // Dark mode bg
+    const bg = ctx.createRadialGradient(W * 0.3, H * 0.25, 0, W * 0.5, H * 0.5, W * 0.9);
+    bg.addColorStop(0, '#5c0030');
+    bg.addColorStop(0.4, '#3b0020');
+    bg.addColorStop(0.7, '#1a0015');
+    bg.addColorStop(1, '#0a0010');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const mg = ctx.createRadialGradient(mouseX, mouseY, 0, mouseX, mouseY, 280);
+    mg.addColorStop(0, 'rgba(244,63,126,0.08)');
+    mg.addColorStop(1, 'transparent');
+    ctx.fillStyle = mg;
+    ctx.fillRect(0, 0, W, H);
+
+    circles.forEach(c => {
+      c.x += c.dx; c.y += c.dy;
+      if (c.x < -c.r) c.x = W + c.r;
+      if (c.x > W + c.r) c.x = -c.r;
+      if (c.y < -c.r) c.y = H + c.r;
+      if (c.y > H + c.r) c.y = -c.r;
+      const grad = ctx.createRadialGradient(c.x - c.r*0.3, c.y - c.r*0.3, 0, c.x, c.y, c.r);
+      grad.addColorStop(0, `hsla(${c.hue}, 85%, 65%, ${c.opacity * 1.4})`);
+      grad.addColorStop(0.6, `hsla(${c.hue}, 80%, 45%, ${c.opacity})`);
+      grad.addColorStop(1, `hsla(${c.hue}, 70%, 30%, 0)`);
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI*2);
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, Math.PI*2);
+      ctx.strokeStyle = `hsla(${c.hue}, 80%, 80%, 0.05)`;
+      ctx.lineWidth = 1.5; ctx.stroke();
+    });
+  }
+
+  requestAnimationFrame(drawBg);
+}
+drawBg();
+
+// ══════════════════════════════════════
+// STATE
+// ══════════════════════════════════════
+let selectedDay = null;
+
+const NEXT_DAYS = {
+  Mon: { day: 'Tuesday', emoji: '🌸', vibe: '<em>{name}</em>, Tuesday brings a wave of clarity. New conversations await — someone unexpected will reach out. Your energy peaks mid-afternoon. Wear something bold.' },
+  Tue: { day: 'Wednesday', emoji: '✨', vibe: 'Midweek magic for <em>{name}</em>. Wednesday whispers opportunity in disguise. A decision you\'ve been avoiding becomes surprisingly easy. Trust your instincts.' },
+  Wed: { day: 'Thursday', emoji: '🔥', vibe: '<em>{name}</em>, Thursday carries momentum. The universe is aligning your efforts — what felt stuck starts moving. One small action creates a chain reaction.' },
+  Thu: { day: 'Friday', emoji: '🌙', vibe: 'Friday energy is vibrating for <em>{name}</em>. Release what didn\'t serve this week. The evening holds something worth looking forward to. Let yourself exhale.' },
+  Fri: { day: 'Saturday', emoji: '💫', vibe: 'Weekend unlocked, <em>{name}</em>. Saturday arrives with slow mornings and spontaneous plans. Say yes to the unexpected. The best moments won\'t be planned.' },
+  Sat: { day: 'Sunday', emoji: '🌿', vibe: '<em>{name}</em>, Sunday is yours entirely. Rest is not laziness — it\'s strategy. A quiet realisation arrives during stillness. Listen to it carefully.' },
+  Sun: { day: 'Monday', emoji: '⚡', vibe: 'Monday resets for <em>{name}</em>. The week is a blank canvas. Your Sunday energy carries into tomorrow — begin with intention and the week will follow your lead.' }
+};
+
+const STEPS = [
+  { label: 'Searching for your name', status: 'done', statusText: 'Found in cosmic registry', badge: 'done' },
+  { label: 'Advanced analyzer running', status: 'done', statusText: 'Successfully scanned your face', badge: 'done' },
+  { label: 'Advanced analyzer running', status: 'done', statusText: 'Browser history checked successfully', badge: 'done' },
+  { label: 'Advanced analyzer running', status: 'done', statusText: 'Finalizing all your data', badge: 'done' },
+];
+
+// ══════════════════════════════════════
+// MODAL
+// ══════════════════════════════════════
+function openModal() {
+  document.getElementById('modal-overlay').classList.add('open');
+}
+function closeModal() {
+  document.getElementById('modal-overlay').classList.remove('open');
+}
+function closeModalOutside(e) {
+  if (e.target === document.getElementById('modal-overlay')) closeModal();
+}
+function selectDay(el) {
+  document.querySelectorAll('.day-chip').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedDay = el.dataset.day;
+}
+
+// ══════════════════════════════════════
+// ANALYSIS
+// ══════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startAnalysis() {
+  const name = document.getElementById('user-name').value.trim();
+  const dob = document.getElementById('user-dob').value;
+
+  if (!name) { shakeInput('user-name'); return; }
+  if (!dob) { shakeInput('user-dob'); return; }
+  if (!selectedDay) { alert('Please select today\'s day!'); return; }
+
+  closeModal();
+  setTimeout(() => {
+    runTerminal(name, selectedDay);
+  }, 300);
+}
+
+function shakeInput(id) {
+  const el = document.getElementById(id);
+  el.style.animation = 'none';
+  el.style.borderColor = 'rgba(248,113,113,0.6)';
+  el.style.boxShadow = '0 0 0 3px rgba(248,113,113,0.15)';
+  setTimeout(() => {
+    el.style.borderColor = '';
+    el.style.boxShadow = '';
+  }, 1200);
+}
+
+function runTerminal(name, day) {
+  const tag = document.getElementById('term-tag');
+  const mainText = document.getElementById('term-main-text');
+  const stepsContainer = document.getElementById('term-steps');
+
+  tag.textContent = name.split(' ')[0].toLowerCase() + '@nexday';
+  mainText.textContent = 'Predicting your next day';
+  stepsContainer.innerHTML = '';
+
+  // Create step elements (hidden)
+  const stepEls = STEPS.map((s, i) => {
+    const el = document.createElement('div');
+    el.className = 't-step';
+    el.innerHTML = `
+      <div class="t-dot idle" id="dot-${i}"></div>
+      <div class="t-content">
+        <div class="t-label"><span class="arrow">›</span> ${s.label}</div>
+        <div class="t-status-text" id="status-${i}">waiting...</div>
+      </div>
+      <div class="t-badge running-b" id="badge-${i}" style="display:none">
+        <span class="badge-dot-s"></span> running
+      </div>
+    `;
+    stepsContainer.appendChild(el);
+    return el;
+  });
+
+  showScreen('analysis-screen');
+
+  // Animate steps
+  const delays = [400, 1600, 3200, 5000];
+  const completeTimes = [1400, 2900, 4500, 6800];
+
+  STEPS.forEach((s, i) => {
+    // Show step
+    setTimeout(() => {
+      stepEls[i].classList.add('show');
+      const dot = document.getElementById(`dot-${i}`);
+      const badge = document.getElementById(`badge-${i}`);
+      dot.className = 't-dot running';
+      badge.style.display = 'flex';
+    }, delays[i]);
+
+    // Complete step
+    setTimeout(() => {
+      const dot = document.getElementById(`dot-${i}`);
+      const badge = document.getElementById(`badge-${i}`);
+      const statusEl = document.getElementById(`status-${i}`);
+      dot.className = `t-dot ${s.status === 'fail' ? 'fail' : 'done'}`;
+      badge.className = `t-badge ${s.badge === 'done' ? 'done-b' : 'fail-b'}`;
+      badge.innerHTML = `<span class="badge-dot-s"></span> ${s.badge}`;
+      statusEl.textContent = s.statusText;
+    }, completeTimes[i]);
+  });
+
+  // Show result
+  setTimeout(() => {
+    showResult(name, day);
+  }, 7800);
+}
+
+function showResult(name, day) {
+  const data = NEXT_DAYS[day];
+  const firstName = name.split(' ')[0];
+
+  document.getElementById('result-emoji').textContent = data.emoji;
+  document.getElementById('result-name').textContent = `Tomorrow for ${firstName} is`;
+  document.getElementById('result-day-name').textContent = data.day;
+
+  showScreen('result-screen');
+}
+
+function resetAll() {
+  selectedDay = null;
+  document.getElementById('user-name').value = '';
+  document.getElementById('user-dob').value = '';
+  document.querySelectorAll('.day-chip').forEach(c => c.classList.remove('selected'));
+  showScreen('hero');
+  setTimeout(() => openModal(), 600);
+}
+</script>
+</body>
+</html>
